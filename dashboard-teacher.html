@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Teacher Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Minimal dashboard layout tweaks */
+    body { font-family: Poppins, sans-serif; background:#f4f7fb; margin:0; }
+    .app { display:flex; min-height:100vh; }
+    .sidebar {
+      width:250px; background:#1f2937; color:#fff; padding:20px; box-sizing:border-box;
+    }
+    .sidebar h3 { margin:10px 0 20px 0; }
+    .nav a { display:block; color:#d1d5db; padding:10px 12px; border-radius:8px; margin-bottom:8px; text-decoration:none;}
+    .nav a.active, .nav a:hover { background:#374151; color:#fff; }
+    .main { flex:1; padding:28px; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; }
+    .card { background:#fff; padding:18px; border-radius:12px; box-shadow:0 6px 18px rgba(2,6,23,0.06); }
+    .quick { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:18px; }
+    .btn { background:#2563eb; color:#fff; border:none; padding:8px 14px; border-radius:8px; cursor:pointer;}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <h3>Campus Utility</h3>
+      <div id="teacherNameSmall">Welcome</div>
+      <nav class="nav">
+        <a href="dashboard-teacher.html" class="active">Overview</a>
+        <a href="teacher-students.html">Students</a>
+        <a href="teacher-announcements.html">Announcements</a>
+        <a href="teacher-attendance.html">Attendance</a>
+        <a href="teacher-complaints.html">Complaints</a>
+        <a href="teacher-profile.html">Profile</a>
+        <div class="menu-card" onclick="location.href='teacher-add-results.html'">
+     Upload Results
+</div>
+
+      </nav>
+
+      <div style="margin-top:20px;">
+        <button id="logoutBtn" class="btn" style="background:#ef4444">Logout</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <h2>Teacher Dashboard</h2>
+        <div id="topEmail"></div>
+      </div>
+
+      <div class="card">
+        <h3 id="welcome">Welcome Teacher</h3>
+        <p id="teacherIntro">Your dashboard quick overview.</p>
+
+        <div class="quick">
+          <div class="card">
+            <h4 id="countStudents">—</h4>
+            <p>Students</p>
+            <a href="teacher-students.html" class="btn" style="margin-top:8px">Manage</a>
+          </div>
+
+          <div class="card">
+            <h4 id="countAnnouncements">—</h4>
+            <p>Announcements</p>
+            <a href="teacher-announcements.html" class="btn" style="margin-top:8px">Create</a>
+          </div>
+
+          <div class="card">
+            <h4 id="countComplaints">—</h4>
+            <p>Complaints</p>
+            <a href="teacher-complaints.html" class="btn" style="margin-top:8px">View</a>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import { auth, db } from "./firebase.js";
+    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    // Auth guard + populate teacher info and counts
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        window.location.href = "login.html";
+        return;
+      }
+      const uid = user.uid;
+
+      // get teacher doc
+      const userDocRef = collection(db, "users");
+      // get student count
+      const qStudents = query(userDocRef, where("role", "==", "student"));
+      const studentsSnap = await getDocs(qStudents);
+      const studentCount = studentsSnap.size;
+      document.getElementById("countStudents").innerText = studentCount;
+
+      // announcements count
+      const annSnap = await getDocs(collection(db, "announcements"));
+      document.getElementById("countAnnouncements").innerText = annSnap.size;
+
+      // complaints count (status != resolved)
+      const complaintsSnap = await getDocs(collection(db, "complaints"));
+      document.getElementById("countComplaints").innerText = complaintsSnap.size;
+
+      // small welcome
+      const emailEl = document.getElementById("topEmail");
+      emailEl.innerText = user.email;
+      document.getElementById("teacherNameSmall").innerText = user.email;
+
+      // try to get teacher name from users collection (if present)
+      try {
+        const docRef = db; // just accessing db to keep logic simple here
+        // we will attempt to fetch the teacher record directly by uid
+        const getDoc = (await import("https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js")).getDoc;
+        const docFn = (await import("https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js")).doc;
+        const userDoc = await getDoc(docFn(db, "users", uid));
+        if (userDoc.exists()) {
+          const d = userDoc.data();
+          document.getElementById("welcome").innerText = "Welcome " + (d.name || user.email);
+          document.getElementById("teacherIntro").innerText = (d.designation ? d.designation + " — " : "") + (d.reg ? "Reg: " + d.reg : "");
+          document.getElementById("teacherNameSmall").innerText = d.name || user.email;
+        }
+      } catch (e) {
+        // silent fallback, email already displayed
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+      window.location.href = "login.html";
+    });
+  </script>
+</body>
+</html>

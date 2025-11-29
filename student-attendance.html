@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Attendance</title>
+  <link rel="stylesheet" href="style.css">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    .card { background:#fff; padding:16px; border-radius:10px; margin-bottom:16px; box-shadow:0 2px 6px rgba(0,0,0,0.1); }
+    .btn { background:#007bff; color:#fff; padding:6px 12px; border:none; border-radius:5px; cursor:pointer; text-decoration:none; }
+    .btn:hover { background:#0056b3; }
+  </style>
+</head>
+<body>
+  <header class="topbar small">
+    <div class="brand"><h2>Attendance</h2></div>
+    <div><a href="dashboard-student.html" class="btn">Back</a></div>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h3>Attendance Summary</h3>
+      <p>Overall: <strong id="overallPct">—%</strong></p>
+      <div id="subjectList">Loading subject-wise data...</div>
+    </div>
+
+    <div class="card">
+      <h3>Monthly trend</h3>
+      <div id="monthlyTable">Loading...</div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { auth, db } from "./firebase.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { collection, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) { window.location.href = "login.html"; return; }
+
+      const uid = user.uid;
+
+      // Listen to all attendance dates in real-time
+      onSnapshot(collection(db, "attendance"), async (datesSnap) => {
+        const subjectCounts = {};
+        let totalPresent = 0, totalRecords = 0;
+        const dateIds = [];
+        datesSnap.forEach(d => dateIds.push(d.id));
+
+        // Process subject-wise attendance
+        for (const dateId of dateIds) {
+          const recRef = collection(db, "attendance", dateId, "records");
+          const recSnap = await getDocs(recRef);
+          recSnap.forEach(r => {
+            if (r.id !== uid) return;
+            const data = r.data();
+            const subj = data.subject || "General";
+            subjectCounts[subj] = subjectCounts[subj] || {present:0, total:0};
+            subjectCounts[subj].total++;
+            if (data.present) subjectCounts[subj].present++;
+            if (data.present) totalPresent++;
+            totalRecords++;
+          });
+        }
+
+        // Update overall percentage
+        const overall = totalRecords ? Math.round((totalPresent/totalRecords)*1000)/10 : 0;
+        document.getElementById("overallPct").innerText = overall + "%";
+
+        // Update subject-wise
+        const subjectList = document.getElementById("subjectList");
+        subjectList.innerHTML = "";
+        for (const [subj, stats] of Object.entries(subjectCounts)) {
+          const sp = stats.total ? Math.round((stats.present / stats.total)*1000)/10 : 0;
+          const p = document.createElement("div");
+          p.innerHTML = `<strong>${subj}</strong> — ${sp}% (${stats.present}/${stats.total})`;
+          subjectList.appendChild(p);
+        }
+        if (!Object.keys(subjectCounts).length) subjectList.innerHTML = "<p>No subject-wise attendance found.</p>";
+
+        // Update monthly trend
+        const monthly = {};
+        for (const dateId of dateIds) {
+          const month = dateId.slice(0,7); // yyyy-mm
+          monthly[month] = monthly[month] || {present:0,total:0};
+          const recRef = collection(db, "attendance", dateId, "records");
+          const recSnap = await getDocs(recRef);
+          recSnap.forEach(r => {
+            if (r.id !== uid) return;
+            monthly[month].total++;
+            if (r.data().present) monthly[month].present++;
+          });
+        }
+        const monthlyTable = document.getElementById("monthlyTable");
+        monthlyTable.innerHTML = "<ul>";
+        Object.keys(monthly).sort().reverse().slice(0,6).forEach(m => {
+          const v = monthly[m];
+          const p = v.total ? Math.round((v.present/v.total)*1000)/10 : 0;
+          monthlyTable.innerHTML += `<li>${m}: ${p}% (${v.present}/${v.total})</li>`;
+        });
+        monthlyTable.innerHTML += "</ul>";
+      });
+    });
+  </script>
+</body>
+</html>

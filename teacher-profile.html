@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Teacher Profile</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .container { max-width:700px; margin:36px auto; }
+    input, textarea { width:100%; padding:8px; border-radius:8px; border:1px solid #e5e7eb; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Profile</h2>
+    <a href="dashboard-teacher.html" class="btn">Back</a>
+
+    <div class="card" style="margin-top:12px;">
+      <label>Name</label>
+      <input id="name" type="text" />
+      <label>Email</label>
+      <input id="email" type="text" disabled />
+      <label>Designation</label>
+      <input id="designation" type="text" />
+      <label>Phone</label>
+      <input id="phone" type="text" />
+      <div style="margin-top:12px">
+        <button id="saveBtn" class="btn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { auth, db } from "./firebase.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    let uid;
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) { window.location.href = "login.html"; return; }
+      uid = user.uid;
+      document.getElementById("email").value = user.email;
+      const userDoc = await getDoc(doc(db, "users", uid));
+      if (userDoc.exists()) {
+        const d = userDoc.data();
+        document.getElementById("name").value = d.name || "";
+        document.getElementById("designation").value = d.designation || "";
+        document.getElementById("phone").value = d.phone || "";
+      }
+    });
+
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      const payload = {
+        name: document.getElementById("name").value.trim(),
+        designation: document.getElementById("designation").value.trim(),
+        phone: document.getElementById("phone").value.trim()
+      };
+      await setDoc(doc(db, "users", uid), payload, { merge: true });
+      alert("Profile updated");
+    });
+  </script>
+</body>
+</html>

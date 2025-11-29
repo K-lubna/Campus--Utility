@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Announcements - Teacher</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .container { max-width:800px; margin:36px auto; }
+    textarea { width:100%; min-height:100px; padding:10px; border-radius:8px; border:1px solid #e5e7eb; }
+    .ann { padding:12px; background:#fff; border-radius:10px; margin-bottom:10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Announcements</h2>
+    <a href="dashboard-teacher.html" class="btn">Back</a>
+
+    <div style="margin-top:16px" class="card">
+      <input type="text" id="title" placeholder="Title" style="width:100%; padding:8px; border-radius:8px; border:1px solid #e5e7eb;">
+      <textarea id="body" placeholder="Write your announcement..."></textarea>
+      <div style="margin-top:10px;">
+        <button class="btn" id="postBtn">Post Announcement</button>
+      </div>
+    </div>
+
+    <h3 style="margin-top:18px">All Announcements</h3>
+    <div id="annList"></div>
+  </div>
+
+  <script type="module">
+    import { auth, db } from "./firebase.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { collection, addDoc, serverTimestamp, getDocs, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) { window.location.href = "login.html"; return; }
+      loadAnnouncements();
+
+      document.getElementById("postBtn").addEventListener("click", async () => {
+        const title = document.getElementById("title").value.trim();
+        const body = document.getElementById("body").value.trim();
+        if (!title || !body) { alert("Provide title and message"); return; }
+        await addDoc(collection(db, "announcements"), {
+          title, body, createdBy: user.uid, createdAt: serverTimestamp()
+        });
+        document.getElementById("title").value = "";
+        document.getElementById("body").value = "";
+        loadAnnouncements();
+      });
+    });
+
+    async function loadAnnouncements() {
+      const list = document.getElementById("annList");
+      list.innerHTML = "Loading...";
+      const snap = await getDocs(collection(db, "announcements"));
+      list.innerHTML = "";
+      if (snap.empty) { list.innerHTML = "<p>No announcements yet.</p>"; return; }
+      snap.forEach(d => {
+        const a = d.data();
+        const el = document.createElement("div");
+        el.className = "ann card";
+        const time = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate().toLocaleString() : "";
+        el.innerHTML = `<h4>${a.title}</h4>
+                        <p>${a.body}</p>
+                        <small>Posted: ${time}</small>
+                        <div style="margin-top:8px">
+                          <button class="btn" onclick="deleteAnn('${d.id}')">Delete</button>
+                        </div>`;
+        list.appendChild(el);
+      });
+    }
+
+    window.deleteAnn = async (id) => {
+      if (!confirm("Delete this announcement?")) return;
+      await deleteDoc(doc(db, "announcements", id));
+      loadAnnouncements();
+    };
+  </script>
+</body>
+</html>

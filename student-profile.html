@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Student Profile</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { background:#f4f7fb; font-family:Poppins,sans-serif; margin:0; }
+    .container { max-width:700px; margin:40px auto; padding:0 20px; }
+    .card { background:#fff; padding:20px; border-radius:12px; box-shadow:0 6px 18px rgba(2,6,23,0.08); }
+    label { font-weight:600; display:block; margin-top:12px; }
+    input, textarea, select {
+      width:100%; padding:10px; border-radius:8px; border:1px solid #d1d5db;
+      margin-top:6px; font-size:15px;
+    }
+    .btn {
+      background:#2563eb; color:#fff; padding:10px 16px;
+      border:none; border-radius:8px; margin-top:16px; cursor:pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>Student Profile</h2>
+    <a href="dashboard.html" class="btn" style="background:#6b7280;">Back</a>
+
+    <div class="card" style="margin-top:20px;">
+      <label>Name</label>
+      <input id="name" type="text" />
+
+      <label>Email</label>
+      <input id="email" type="text" disabled />
+
+      <label>Register Number</label>
+      <input id="reg" type="text" />
+
+      <label>Department</label>
+      <select id="dept">
+        <option value="">Select Department</option>
+        <option>CSE</option>
+        <option>ECE</option>
+        <option>MECH</option>
+        <option>CIVIL</option>
+        <option>EEE</option>
+      </select>
+
+      <label>Phone</label>
+      <input id="phone" type="text" />
+
+      <label>Address</label>
+      <textarea id="address" rows="3"></textarea>
+
+      <button id="saveBtn" class="btn">Save Profile</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { auth, db } from "./firebase.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    let uid;
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        window.location.href = "login.html";
+        return;
+      }
+      uid = user.uid;
+      document.getElementById("email").value = user.email;
+
+      const userDoc = await getDoc(doc(db, "users", uid));
+      if (userDoc.exists()) {
+        const d = userDoc.data();
+        document.getElementById("name").value = d.name || "";
+        document.getElementById("reg").value = d.reg || "";
+        document.getElementById("dept").value = d.dept || "";
+        document.getElementById("phone").value = d.phone || "";
+        document.getElementById("address").value = d.address || "";
+      }
+    });
+
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      const payload = {
+        name: document.getElementById("name").value.trim(),
+        reg: document.getElementById("reg").value.trim(),
+        dept: document.getElementById("dept").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        address: document.getElementById("address").value.trim(),
+        role: "student"
+      };
+
+      await setDoc(doc(db, "users", uid), payload, { merge: true });
+      alert("Profile updated successfully!");
+    });
+  </script>
+
+</body>
+</html>

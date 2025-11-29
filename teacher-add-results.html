@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Student Results</title>
+  <link rel="stylesheet" href="results.css">
+</head>
+
+<body>
+  <h2>Add Student Results</h2>
+
+  <div class="card">
+
+    <input id="studentUID" type="text" placeholder="Student UID">
+
+    <select id="semester">
+      <option value="">Semester</option>
+      <option value="1"> 1</option>
+      <option value="2"> 2</option>
+      <option value="3"> 3</option>
+      <option value="4"> 4</option>
+      <option value="5"> 5</option>
+      <option value="6"> 6</option>
+      <option value="7"> 7</option>
+      <option value="8"> 8</option>
+    </select>
+
+    <input id="sgpa" type="number" placeholder="SGPA" step="0.01">
+    <input id="credits" type="number" placeholder="Total Credits">
+
+    <h3>Add Subjects</h3>
+
+    <select id="subjectDropdown"></select>
+
+    <select id="grade">
+      <option value="">Grade</option>
+      <option value="O">O</option>
+      <option value="A">A</option>
+      <option value="B">B</option>
+      <option value="C">C</option>
+      <option value="D">D</option>
+      <option value="F">F</option>
+    </select>
+
+    <button id="addSubjectBtn">Add Subject</button>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Name</th>
+          <th>Credits</th>
+          <th>Grade</th>
+          <th>Remove</th>
+        </tr>
+      </thead>
+      <tbody id="subjectList"></tbody>
+    </table>
+
+    <button id="saveResultsBtn" class="save-btn">Save Results</button>
+
+  </div>
+
+  <script type="module" src="add-results.js"></script>
+</body>
+</html>

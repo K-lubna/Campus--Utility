@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Add Results</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <h2>Add Student Result</h2>
+
+  <form id="resultForm">
+
+    <label>Student Name</label>
+    <input type="text" id="studentName" required>
+
+    <label>Roll No</label>
+    <input type="text" id="rollNo" required>
+
+    <label>Subject</label>
+    <input type="text" id="subject" required>
+
+    <label>Class</label>
+    <input type="text" id="className" required>
+
+    <label>Marks</label>
+    <input type="number" id="marks" required>
+
+    <label>Grade</label>
+    <input type="text" id="grade" required>
+
+    <label>Status</label>
+    <select id="resultStatus" required>
+      <option value="Pass">Pass</option>
+      <option value="Fail">Fail</option>
+    </select>
+
+    <button type="submit">Upload Result</button>
+  </form>
+
+  <p id="msg"></p>
+
+  <script type="module" src="add-results.js"></script>
+
+</body>
+</html>

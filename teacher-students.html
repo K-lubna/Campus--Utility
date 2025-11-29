@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Students - Teacher</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .container { max-width:1000px; margin:36px auto; }
+    .list { margin-top:16px; }
+    .student-row { display:flex; justify-content:space-between; align-items:center; padding:12px; background:#fff; margin-bottom:8px; border-radius:10px; }
+    .search { display:flex; gap:8px; }
+    input[type=text] { padding:8px; border-radius:8px; border:1px solid #e5e7eb; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Students</h2>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="search">
+        <input type="text" id="searchInput" placeholder="Search by name or reg">
+        <button id="searchBtn" class="btn">Search</button>
+      </div>
+      <a href="dashboard-teacher.html" class="btn">Back</a>
+    </div>
+
+    <div id="studentsList" class="list"></div>
+  </div>
+
+  <script type="module">
+    import { auth, db } from "./firebase.js";
+    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { collection, query, where, getDocs, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) { window.location.href = "login.html"; return; }
+      loadStudents();
+
+      document.getElementById("searchBtn").addEventListener("click", () => {
+        const q = document.getElementById("searchInput").value.trim().toLowerCase();
+        loadStudents(q);
+      });
+    });
+
+    async function loadStudents(searchTerm = "") {
+      const studentsList = document.getElementById("studentsList");
+      studentsList.innerHTML = "Loading...";
+      const col = collection(db, "users");
+      const q = query(col, where("role", "==", "student"), orderBy("name"));
+      const snap = await getDocs(q);
+      studentsList.innerHTML = "";
+      let found = 0;
+      snap.forEach(docSnap => {
+        const s = docSnap.data();
+        const uid = docSnap.id;
+        const name = s.name || "—";
+        const reg = s.reg || "—";
+        const email = s.email || "—";
+        const combined = (name + " " + reg + " " + email).toLowerCase();
+        if (searchTerm && !combined.includes(searchTerm)) return;
+        found++;
+        const div = document.createElement("div");
+        div.className = "student-row card";
+        div.innerHTML = `<div>
+                          <strong>${name}</strong><br>
+                          <small>Reg: ${reg}</small>
+                        </div>
+                        <div>
+                          <small>${email}</small>
+                          <div style="margin-top:8px">
+                            <button class="btn" onclick="viewStudent('${uid}')">View</button>
+                          </div>
+                        </div>`;
+        studentsList.appendChild(div);
+      });
+      if (!found) studentsList.innerHTML = "<p>No students found.</p>";
+    }
+
+    // viewStudent uses localStorage to pass uid to a simple profile page (or open modal)
+    window.viewStudent = (uid) => {
+      localStorage.setItem("viewStudentUid", uid);
+      window.location.href = "teacher-student-profile.html";
+    };
+  </script>
+</body>
+</html>

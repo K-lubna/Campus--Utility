@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Student Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      
+      <h1>Campus Utility</h1>
+    </div>
+    <div class="hdr-right">
+      <div id="headerEmail">loading...</div>
+      <button id="logoutBtn" class="btn danger">Logout</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <nav>
+        <a href="dashboard-student.html" class="active">Overview</a>
+        <a href="student-profile.html">Profile</a>
+        <a href="student-attendance.html">Attendance</a>
+        <a href="student-results.html">Results</a>
+        <a href="student-announcements.html">Announcements</a>
+        <a href="login.html" id="quickLogout">Sign out</a>
+         <a href="student-complaint.html">Complaints</a>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <section class="welcome card">
+        <h2 id="welcome">Welcome Student</h2>
+        <p id="studentSummary">Loading your summary...</p>
+      </section>
+
+      <section class="cards-grid">
+        <div class="card small">
+          <h3 id="attPercent">—%</h3>
+          <p>Overall Attendance</p>
+          <a class="link" href="student-attendance.html">View details</a>
+        </div>
+  
+        <div class="card small">
+          <h3 id="cgpa">—</h3>
+          <p>CGPA</p>
+          <a class="link" href="student-results.html">View results</a>
+        </div>
+
+
+
+
+        <div class="card small">
+          <h3 id="unreadAnnouncements">—</h3>
+          <p>New Announcements</p>
+          <a class="link" href="student-announcements.html">Open</a>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>Latest Announcements</h3>
+        <div id="latestAnnouncements">Loading...</div>
+      </section>
+
+      <section class="card">
+        <h3>Quick Links</h3>
+        <div class="quick-links">
+          <a class="btn" href="student-attendance.html">Attendance</a>
+          <a class="btn" href="student-results.html">Results</a>
+          <a class="btn" href="student-announcements.html">Announcements</a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { auth, db } from "./firebase.js";
+    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import {
+      doc, getDoc, collection, query, where, getDocs, orderBy, limit
+    } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    // helper: format percentage
+    function pct(n) { return (Math.round(n * 100) / 100).toString(); }
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        window.location.href = "login.html";
+        return;
+      }
+      document.getElementById("headerEmail").innerText = user.email;
+
+      // fetch user doc
+      const uDoc = await getDoc(doc(db, "users", user.uid));
+      const u = uDoc.exists() ? uDoc.data() : {};
+      document.getElementById("welcome").innerText = "Welcome " + (u.name || user.email);
+      document.getElementById("studentSummary").innerText = `${u.dept || ""} • Reg: ${u.reg || "—"}`;
+
+      // attendance: compute simple overall percentage from attendance collection:
+      // Expect attendance stored as: collection "attendance" -> doc date -> subcollection "records" -> docs uid { present: bool }
+      // We'll compute percent by querying docs under attendance/*/records where doc id == uid
+      let present = 0, total = 0;
+      try {
+        // get attendance doc ids (dates)
+        const attCol = collection(db, "attendance");
+        const datesSnap = await getDocs(attCol);
+        const dateDocs = [];
+        datesSnap.forEach(d => dateDocs.push(d.id));
+        for (const dateId of dateDocs) {
+          const recRef = doc(db, "attendance", dateId, "records", user.uid);
+          const recSnap = await getDoc(recRef);
+          if (recSnap.exists()) {
+            total++;
+            if (recSnap.data().present) present++;
+          }
+        }
+      } catch (e) {
+        console.warn("attendance calc error", e);
+      }
+      const percent = total ? (present / total) * 100 : 0;
+      document.getElementById("attPercent").innerText = pct(percent) + "%";
+
+      // results: try to compute CGPA if results collection exists as "results/{uid}/{sem docs}"
+      let cgpa = "—";
+      try {
+        const resCol = collection(db, "results", user.uid, "semesters");
+        const semSnap = await getDocs(resCol);
+        if (!semSnap.empty) {
+          let totalPoints = 0, totalCredits = 0;
+          semSnap.forEach(s => {
+            const d = s.data();
+            // expect d: { sgpa: number, credits: number } OR per-subject mapping
+            if (d.sgpa && d.credits) {
+              totalPoints += d.sgpa * d.credits;
+              totalCredits += d.credits;
+            }
+          });
+          if (totalCredits) cgpa = (Math.round((totalPoints / totalCredits) * 100) / 100).toString();
+        }
+      } catch (e) { /* ignore */ }
+      document.getElementById("cgpa").innerText = cgpa;
+
+      // announcements: show latest 3
+      try {
+        const annCol = collection(db, "announcements");
+        const annQ = query(annCol, orderBy("createdAt", "desc"), limit(3));
+        const annSnap = await getDocs(annQ);
+        const annEl = document.getElementById("latestAnnouncements");
+        annEl.innerHTML = "";
+        let unread = 0;
+        annSnap.forEach(a => {
+          const d = a.data();
+          const el = document.createElement("div");
+          el.className = "announcement";
+          const time = d.createdAt && d.createdAt.toDate ? d.createdAt.toDate().toLocaleString() : "";
+          el.innerHTML = `<strong>${d.title || "Notice"}</strong><div class="meta">${time}</div><p>${d.body || ""}</p>`;
+          annEl.appendChild(el);
+          // simple unread logic: if user lastSeenAnnouncements < createdAt then count unread
+          // (this requires a 'lastSeenAnnouncements' timestamp on user doc)
+          if (d.createdAt && u.lastSeenAnnouncements && d.createdAt.toMillis && u.lastSeenAnnouncements.toMillis && d.createdAt.toMillis() > u.lastSeenAnnouncements.toMillis()) {
+            unread++;
+          } else if (!u.lastSeenAnnouncements) unread++;
+        });
+        document.getElementById("unreadAnnouncements").innerText = annSnap.size ? annSnap.size : 0;
+      } catch (e) {
+        document.getElementById("latestAnnouncements").innerText = "Failed to load announcements.";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+      window.location.href = "login.html";
+    });
+  </script>
+</body>
+</html>

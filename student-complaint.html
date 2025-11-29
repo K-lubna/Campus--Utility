@@ -1,0 +1,46 @@
+<h2>Submit a Complaint</h2>
+<form id="complaintForm">
+  <label for="title">Title:</label>
+  <input type="text" id="title" required><br><br>
+
+  <label for="description">Description:</label><br>
+  <textarea id="description" rows="5" required></textarea><br><br>
+
+  <button type="submit">Submit Complaint</button>
+</form>
+
+<div id="message"></div>
+
+<script type="module">
+import { db } from "./firebase.js";
+import { collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const form = document.getElementById("complaintForm");
+const message = document.getElementById("message");
+
+form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const title = document.getElementById("title").value.trim();
+    const description = document.getElementById("description").value.trim();
+    const rollNo = "4NM22CS001"; // Replace with logged-in student's rollNo
+
+    if (title && description) {
+        try {
+            await addDoc(collection(db, "complaints"), {
+                rollNo,
+                title,
+                description,
+                date: new Date().toLocaleString(),
+                timestamp: serverTimestamp()
+            });
+
+            message.innerHTML = "<p style='color:green;'>Complaint submitted successfully!</p>";
+            form.reset();
+        } catch (error) {
+            console.error(error);
+            message.innerHTML = "<p style='color:red;'>Error submitting complaint. Try again.</p>";
+        }
+    }
+});
+</script>
